@@ -3,6 +3,8 @@ import ast
 import json
 import logging
 import os
+import re
+import unicodedata
 
 import pandas as pd
 from django.conf import settings
@@ -11,9 +13,9 @@ from rapidfuzz import process, fuzz
 from rest_framework.decorators import api_view, permission_classes, authentication_classes
 from rest_framework.permissions import AllowAny
 
+from radar_jobs.models import ANCPSCertification
 from radar_jobs.services.jobs_store import load_jobs_df as load_jobs_df_cached
 from radar_jobs.utils.ai_client import ask
-from annuaire.ai_context import build_formations_context
 from radar_jobs.views_helpers import (
     _resolve_ai_model,
     clean_df_for_json,
@@ -29,6 +31,79 @@ _CHAT_CACHE_TTL = 300  # secondes
 
 TECH_KEYWORDS = ['dev', 'développeur', 'developpeur', 'informatique', 'data', 'software', 'programmeur', 'cloud', 'web', 'mobile']
 TECH_TITLE_PATTERN = 'develop|développ|informatic|data|software|cloud|technicien en informatique|technicien\\(ne\\) en informatique|numérique|programmeur'
+CERTIFICATION_QUERY_STOPWORDS = {
+    "a", "au", "aucune", "aucun", "aux", "avec", "comment", "dans",
+    "de", "des", "disponible", "disponibles", "du", "en", "est", "et",
+    "je", "la", "le", "les", "moi", "mon", "ou", "pour", "propose",
+    "quels", "quelles", "quel", "quelle", "qui", "recherche", "sont",
+    "trouve", "une", "un", "veux", "vous",
+    "ancps", "certificat", "certificats", "certification", "certifications",
+    "formation", "formations",
+}
+CERTIFICATION_CONTEXT_FIELDS = (
+    "title", "sigle", "type", "nature", "domaine", "sousDomaine",
+    "niveauEntree", "niveauSortie", "duree", "volumeHoraire", "modalite",
+    "lieu", "organisme", "description", "objectifs", "conditionsAcces",
+    "competences", "metiers", "etablissements", "statutVerification",
+)
+
+
+def _certification_search_text(value):
+    if isinstance(value, dict):
+        return " ".join(_certification_search_text(item) for item in value.values())
+    if isinstance(value, (list, tuple)):
+        return " ".join(_certification_search_text(item) for item in value)
+    if isinstance(value, (str, int, float)):
+        return str(value)
+    return ""
+
+
+def _certification_search_tokens(value):
+    normalized = unicodedata.normalize("NFKD", _certification_search_text(value).lower())
+    normalized = "".join(char for char in normalized if not unicodedata.combining(char))
+    return set(re.findall(r"[a-z0-9]+", normalized))
+
+
+def _find_relevant_certifications(query, limit=5):
+    terms = [
+        term
+        for term in _certification_search_tokens(query)
+        if term not in CERTIFICATION_QUERY_STOPWORDS
+    ]
+    matches = []
+    for certification in ANCPSCertification.objects.filter(is_published=True):
+        source = certification.data or certification.payload
+        if not isinstance(source, dict):
+            source = {}
+        record = {
+            field: source[field]
+            for field in CERTIFICATION_CONTEXT_FIELDS
+            if field in source and source[field] not in (None, "", [])
+        }
+        record["title"] = record.get("title") or certification.title
+        record["sourceUrl"] = (
+            source.get("sourceUrl")
+            or certification.source_url
+            or f"https://ancps-senegal.vercel.app/certification/{certification.source_id}"
+        )
+        title_tokens = _certification_search_tokens(record["title"])
+        domain_tokens = _certification_search_tokens(
+            [record.get("domaine"), record.get("sousDomaine"), record.get("type"), record.get("nature")]
+        )
+        all_tokens = _certification_search_tokens(record)
+
+        if not terms:
+            score = 1
+        else:
+            title_matches = sum(term in title_tokens for term in terms)
+            domain_matches = sum(term in domain_tokens for term in terms)
+            all_matches = sum(term in all_tokens for term in terms)
+            score = title_matches * 4 + domain_matches * 2 + all_matches
+        if score >= 2:
+            matches.append((score, record))
+
+    matches.sort(key=lambda match: match[0], reverse=True)
+    return [record for _, record in matches[:limit]]
 
 
 @api_view(['POST'])
@@ -57,6 +132,12 @@ def chat_view(request):
 
         logger.info(f"User query: {user_query}")
         expanded_query_str = expand_query(user_query)
+        relevant_certifications = _find_relevant_certifications(user_query)
+        context_certifications = (
+            json.dumps(relevant_certifications, ensure_ascii=False)
+            if relevant_certifications
+            else "Aucune certification pertinente trouvée dans le catalogue ANCPS."
+        )
 
         # Stratégie de RAG (Fuzzy Search)
         context_jobs = "Aucun job spécifique trouvé pour cette recherche dans la base de données actuelle."
@@ -173,8 +254,6 @@ def chat_view(request):
             _offer_count = len(filtered_df) if 'filtered_df' in locals() and filtered_df is not None else 0
         except:
             _offer_count = 0
-                # Formations ANCPS : uniquement pour les questions de formation (ne lève jamais d'erreur)
-        formations = build_formations_context(user_query)
 
         system_prompt = f"""Tu es l'Expert Analyste de 'Sénégal Job IA'. Tu aides les candidats à trouver des opportunités au Sénégal.
 
@@ -184,8 +263,11 @@ def chat_view(request):
 ### OFFRES DISPONIBLES ({_offer_count} offres)
 {context_jobs}
 
+### CERTIFICATIONS ANCPS PERTINENTES ({len(relevant_certifications)} fiches)
+{context_certifications}
+
 ### FORMAT DE RÉPONSE POUR LES RECHERCHES D'OFFRES
-Quand l'utilisateur cherche des offres, utilise EXACTEMENT ce format :
+Quand l'utilisateur cherche des offres d'emploi, utilise EXACTEMENT ce format :
 
 🎯 **{_offer_count} offres trouvées** pour « [terme recherché] »
 
@@ -210,11 +292,9 @@ Termine par une phrase d'accroche avec un emoji.
 - INTERDIT d'afficher "Non spécifié" : si un champ est absent du JSON, OMETS simplement la ligne (ex. pas de ligne 🔑 s'il n'y a pas de compétences).
 - INTERDIT d'inventer une carte template. N'affiche qu'une carte par offre réelle listée dans OFFRES DISPONIBLES, en reprenant exactement ses champs JSON.
 - Si aucune offre n'est trouvée, propose des alternatives (secteur similaire, région élargie)
+- Pour une question sur les formations ou certifications, utilise uniquement les fiches du contexte CERTIFICATIONS ANCPS PERTINENTES. Indique les titres, domaines, niveaux et liens officiels disponibles; n'invente aucune information.
+- Ne présente pas une certification comme une offre d'emploi. Si aucune certification pertinente n'est fournie, dis-le clairement.
 """
-
-
-        if formations:
-             system_prompt += formations["prompt_section"]
         # Cache 5 min par query normalisée
         import time
         _cache_key = user_query.lower().strip()[:80]
@@ -278,10 +358,6 @@ Termine par une phrase d'accroche avec un emoji.
                     except:
                         pass
                 logger.warning(f"Rate limit 429, fallback local, Retry-After: {retry_after}")
-                                # Questions de formation : renvoie les formations ANCPS sans passer par Groq
-                if formations and formations["fallback_text"]:
-                    _CHAT_CACHE[_cache_key] = (time.time(), formations["fallback_text"])
-                    return JsonResponse({"response": formations["fallback_text"]})
                 # Fallback : renvoie les offres directement sans passer par Groq
                 if 'filtered_df' in locals() and filtered_df is not None and not filtered_df.empty:
                     fallback_lines = [f"🎯 **{len(filtered_df)} offres trouvées** pour « {user_query} »\n"]

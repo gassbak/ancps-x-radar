@@ -5,6 +5,7 @@ import re
 import unicodedata
 from urllib.parse import urljoin, urlparse
 
+import requests
 from asgiref.sync import sync_to_async
 from bs4 import BeautifulSoup
 from django.db import transaction
@@ -16,6 +17,8 @@ logger = logging.getLogger(__name__)
 
 ANCPS_CATALOG_URL = "https://ancps-senegal.vercel.app/annuaire"
 ANCPS_SITE_URL = "https://ancps-senegal.vercel.app"
+ANCPS_CERTIFICATIONS_API_URL = "https://ancps-senegal.onrender.com/api/certifications"
+ANCPS_API_PAGE_SIZE = 100
 DETAIL_PATH = re.compile(r"^/certification/([^/]+)/?$")
 DETAIL_FIELDS = {
     "type": "type",
@@ -176,58 +179,83 @@ def _save_certifications(records, replace_all):
             ).delete()
 
 
-async def scrape_ancps_certifications(limit=None):
-    """Scrape le catalogue rendu, enregistre les fiches et conserve les données précédentes en cas d'échec."""
-    try:
-        import nodriver
-    except ImportError as exc:
-        raise RuntimeError(
-            "nodriver est requis pour scraper l'annuaire ANCPS; installe les dépendances de requirements.txt."
-        ) from exc
-
-    browser = await nodriver.start(
-        sandbox=False,
-        browser_args=["--headless=new", "--no-sandbox", "--disable-dev-shm-usage"],
-    )
-    try:
-        listing_page = await browser.get(ANCPS_CATALOG_URL)
-        listing_html = await _get_rendered_html(listing_page, is_listing=True)
-        links = extract_certification_links(listing_html)
-        if not links:
-            raise RuntimeError("Aucune fiche de certification trouvée dans l'annuaire ANCPS.")
-
-        selected_links = list(links.items())
-        if limit is not None:
-            selected_links = selected_links[:limit]
-
-        records = []
-        for index, (source_id, source_url) in enumerate(selected_links, start=1):
-            page = await browser.get(source_url, new_tab=True)
-            try:
-                html = await _get_rendered_html(page)
-                payload = parse_certification_detail(html, source_id, source_url)
-                records.append({
-                    "source_id": source_id,
-                    "source_url": source_url,
-                    "title": payload["title"],
-                    "payload": payload,
-                })
-                logger.info("Certification ANCPS scrapée (%s/%s): %s", index, len(selected_links), payload["title"])
-            finally:
-                await page.close()
-            await asyncio.sleep(0.5)
-
-        if len(records) != len(selected_links):
-            raise RuntimeError("Le scraping ANCPS est incomplet; les données en base sont conservées.")
-
-        await sync_to_async(_save_certifications, thread_sensitive=True)(
-            records, replace_all=limit is None
+def _fetch_ancps_certifications(limit=None):
+    records = []
+    page = 1
+    expected_total = None
+    expected_count = None
+    while expected_count is None or len(records) < expected_count:
+        page_size = min(ANCPS_API_PAGE_SIZE, limit) if limit is not None else ANCPS_API_PAGE_SIZE
+        response = requests.get(
+            ANCPS_CERTIFICATIONS_API_URL,
+            params={"published": "true", "page": page, "limit": page_size},
+            timeout=60,
         )
+        response.raise_for_status()
+        try:
+            result = response.json()
+        except ValueError as exc:
+            raise RuntimeError("L'API ANCPS n'a pas renvoyé de JSON valide.") from exc
 
-        return {
-            "total_found": len(links),
-            "scraped": len(records),
-            "updated_at": timezone.now().isoformat(),
-        }
-    finally:
-        browser.stop()
+        page_records = result.get("data") if isinstance(result, dict) else None
+        pagination = result.get("pagination") if isinstance(result, dict) else None
+        if not isinstance(page_records, list) or not isinstance(pagination, dict):
+            raise RuntimeError("La réponse de l'API ANCPS ne contient pas les données attendues.")
+
+        total = pagination.get("total")
+        if not isinstance(total, int) or total < 0:
+            raise RuntimeError("La réponse de l'API ANCPS ne contient pas un total valide.")
+        if expected_total is None:
+            expected_total = total
+            if expected_total == 0:
+                raise RuntimeError("L'API ANCPS n'a renvoyé aucune certification publiée.")
+            expected_count = min(expected_total, limit) if limit is not None else expected_total
+        elif total != expected_total:
+            raise RuntimeError("Le nombre de certifications ANCPS a changé pendant le téléchargement.")
+
+        for item in page_records:
+            if len(records) >= expected_count:
+                break
+            if not isinstance(item, dict):
+                raise RuntimeError("L'API ANCPS a renvoyé une fiche invalide.")
+            source_id = str(item.get("_id") or item.get("id") or "").strip()
+            title = item.get("title")
+            if not source_id or not isinstance(title, str) or not title.strip():
+                raise RuntimeError("Une fiche ANCPS ne possède pas d'identifiant ou de titre.")
+            payload = {
+                **item,
+                "_id": source_id,
+                "id": source_id,
+                "title": title.strip(),
+                "sourceUrl": item.get("sourceUrl")
+                or f"{ANCPS_SITE_URL}/certification/{source_id}",
+            }
+            records.append({
+                "source_id": source_id,
+                "source_url": payload["sourceUrl"],
+                "title": payload["title"],
+                "payload": payload,
+            })
+
+        if not page_records and len(records) < expected_count:
+            raise RuntimeError("L'API ANCPS a renvoyé une liste incomplète.")
+        page += 1
+
+    if len(records) != expected_count:
+        raise RuntimeError(
+            f"L'API ANCPS a renvoyé {len(records)} fiche(s) sur {expected_count} attendue(s)."
+        )
+    return records, expected_total
+
+
+async def scrape_ancps_certifications(limit=None):
+    """Récupère les certifications publiées via l'API ANCPS."""
+    records, total_found = await asyncio.to_thread(_fetch_ancps_certifications, limit)
+    await sync_to_async(_save_certifications, thread_sensitive=True)(
+        records, replace_all=limit is None
+    )
+    return {
+        "total_found": total_found,
+        "scraped": len(records),
+        "updated_at": timezone.now().isoformat(),
+    }

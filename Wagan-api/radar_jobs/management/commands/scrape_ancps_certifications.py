@@ -21,7 +21,7 @@ class Command(BaseCommand):
         if limit is not None and limit < 1:
             raise CommandError("--limit doit être un entier supérieur à zéro.")
 
-        self.stdout.write("Scraping du catalogue ANCPS depuis le navigateur...")
+        self.stdout.write("Récupération des certifications publiées depuis l'API ANCPS...")
         try:
             result = asyncio.run(scrape_ancps_certifications(limit=limit))
         except Exception as exc:
