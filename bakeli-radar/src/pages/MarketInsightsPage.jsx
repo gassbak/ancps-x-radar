@@ -8,10 +8,21 @@ export const MarketInsightsPage = () => {
     queryKey: ['marketInsights'],
     queryFn: () => apiService.getMarketInsights(),
   });
+  const {
+    data: certifications,
+    isLoading: isCertificationsLoading,
+    isError: isCertificationsError,
+  } = useQuery({
+    queryKey: ['certifications'],
+    queryFn: () => apiService.getCertifications(),
+  });
 
   const marketStats = data?.data || { typesDistribution: [], topRegions: [] };
   const kpis = {
     totalJobs: data?.totalJobs || 0,
+    certificationsCount: certifications?.length ?? null,
+    certificationsLoading: isCertificationsLoading,
+    certificationsError: isCertificationsError,
     newJobs: data?.newJobs ?? null,
     sectorsCount: data?.sectorsCount || 0,
     topSectorShare: data?.topSectorShare ?? null,

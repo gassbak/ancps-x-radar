@@ -75,7 +75,7 @@ L'utilisateur peut cliquer sur **« Scorer mon CV sur cette offre »** depuis n'
 
 ## 🚀 6. CHECKLIST DÉPLOIEMENT PROD
 1. `git push origin ibrahima-radar` (inclut points 1-4) puis merger/déployer la branche sur l'hébergeur.
-2. Variables d'env prod : `GROQ_API_KEY`, `GROQ_MODEL=qwen/qwen3.8-27b` (ou `BAKELI_AI_MODEL`), `JWT_SECRET`, `DATABASE` si Postgres, `CORS_ALLOWED_ORIGINS` (domaine Vercel).
-3. `python manage.py migrate` puis `python manage.py scrape_jobs --max-pages=2` (ou laisser Celery Beat 2h) — vérifie `media/data/last_run.json` et `GET /monitoring/`.
+2. Variables d'env prod : `GROQ_API_KEY`, `GROQ_MODEL=qwen/qwen3.8-27b` (ou `BAKELI_AI_MODEL`), `JWT_SECRET`, `DATABASE` si Postgres, `CORS_ALLOWED_ORIGINS` (domaines frontend autorisés). Le domaine `https://bakeli-radar.kheus-toure30.workers.dev` est explicitement autorisé dans `wagan_project/settings/prod.py`.
+3. Déployer le backend à jour, exécuter `python manage.py migrate`, puis `python manage.py scrape_jobs --max-pages=2` (ou laisser Celery Beat 2h) — vérifier `GET /api/radar_jobs/certifications/`, `GET /api/radar_jobs/partners/`, `media/data/last_run.json` et `GET /monitoring/`.
 4. Persistance `media/data/` en volume (sinon le CSV redescend à 0 à chaque redéploiement).
 5. Re-tester prod : `jobs/`, `status/`, `health/`, `monitoring/`, `cv-scoring/health/`, `cv-scoring/analyze-scraped/`.

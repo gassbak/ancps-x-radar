@@ -1,9 +1,20 @@
 import React from 'react';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts';
-import { TrendingUp, MapPin, AlertCircle, Briefcase, Sparkles, GraduationCap, Trophy } from 'lucide-react';
+import { TrendingUp, MapPin, AlertCircle, Briefcase, Sparkles, GraduationCap, Trophy, Award } from 'lucide-react';
 
 export const MarketTrends = ({ marketStats, kpis = {} }) => {
-  const typesDistribution = marketStats?.typesDistribution || [];
+  const typesDistribution = [
+    ...(marketStats?.typesDistribution || []).filter(
+      (type) => type.name?.toLowerCase() !== 'certificats'
+    ),
+    ...(Number.isInteger(kpis.certificationsCount)
+      ? [{
+          name: 'Certificats',
+          count: kpis.certificationsCount,
+          color: '#F59E0B',
+        }]
+      : []),
+  ];
   const topRegions = marketStats?.topRegions || [];
   const topSkills = marketStats?.topSkills || [];
   const contracts = marketStats?.contracts || [];
@@ -19,6 +30,12 @@ export const MarketTrends = ({ marketStats, kpis = {} }) => {
 
   const kpiCards = [
     { icon: Briefcase, label: "Offres actives", value: kpis.totalJobs ?? 0, suffix: "" },
+    {
+      icon: Award,
+      label: "Certifications",
+      value: kpis.certificationsCount ?? (kpis.certificationsLoading ? "…" : "—"),
+      suffix: "",
+    },
     { icon: Sparkles, label: "Nouvelles offres", value: kpis.newJobs ?? "—", suffix: "" },
     { icon: GraduationCap, label: "Stages disponibles", value: stagesCount, suffix: "" },
     { icon: Trophy, label: "Secteur qui recrute", value: topSector ? topSector.name : "—", suffix: topSector ? ` (${topSector.value})` : "", small: true },
@@ -38,13 +55,13 @@ export const MarketTrends = ({ marketStats, kpis = {} }) => {
           Insight du Marché
         </h1>
         <p className="text-gray-500 text-base">
-          Analyse en temps réel des opportunités disponibles au Sénégal.
+          Analyse en temps réel des offres et certifications disponibles au Sénégal.
           {kpis.lastUpdate && <span className="ml-2 text-xs bg-gray-100 px-2 py-1 rounded-lg">MAJ : {kpis.lastUpdate}</span>}
         </p>
       </div>
 
       {/* KPI cards */}
-      <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-4">
+      <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-3 2xl:grid-cols-6 gap-4">
         {kpiCards.map((kpi, idx) => (
           <div key={idx} className="bg-white rounded-2xl p-4 border border-gray-100 shadow-xs flex items-center gap-3">
             <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
@@ -57,6 +74,12 @@ export const MarketTrends = ({ marketStats, kpis = {} }) => {
           </div>
         ))}
       </div>
+
+      {kpis.certificationsError && (
+        <p role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
+          Les certifications n’ont pas pu être chargées ; les autres statistiques restent disponibles.
+        </p>
+      )}
 
       {/* Charts Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">

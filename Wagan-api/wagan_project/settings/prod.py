@@ -35,6 +35,7 @@ else:
 # reste protégée par IsAuthenticated.
 # Seule l'API Chatbot (/api/wagan/chat/) a "AllowAny" et laissera passer la requête.
 CORS_ALLOWED_ORIGIN_REGEXES = [
+    r'^https://bakeli-radar\.kheus-toure30\.workers\.dev$',  # Frontend BakeliRadar sur Cloudflare Workers
     r'^https?://.*\.bakeli\.tech$',       # Tous les sous-domaines bakeli
     r'^https?://.*\.rocket\.chat$',       # Rocket.chat
     r'^https?://localhost:\d+$',           # D\u00e9veloppement local
