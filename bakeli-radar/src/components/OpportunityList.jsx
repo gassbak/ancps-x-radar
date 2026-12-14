@@ -4,7 +4,7 @@ import { Inbox } from 'lucide-react';
 
 export const OpportunityList = ({ opportunities, lastUpdated, loading, error, onSelectOpportunity }) => {
   return (
-    <div className="flex-1 flex flex-col gap-6">
+    <div className="flex-1 min-w-0 flex flex-col gap-6">
       
       {/* Header bar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2">
@@ -36,7 +36,7 @@ export const OpportunityList = ({ opportunities, lastUpdated, loading, error, on
           </p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 sm:gap-6">
           {opportunities.map((opp) => (
             <OpportunityCard 
               key={opp.id} 

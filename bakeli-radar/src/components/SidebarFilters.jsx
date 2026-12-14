@@ -23,7 +23,7 @@ const REGIONS = [
 
 export const SidebarFilters = ({ filters, onFilterChange, onReset, onOpenAi }) => {
   return (
-    <aside className="w-full lg:w-72 bg-white rounded-2xl p-4 sm:p-5 border border-gray-100 shadow-xs flex flex-col gap-4 shrink-0 sticky top-28">
+    <aside className="w-full lg:w-72 bg-white rounded-2xl p-4 sm:p-5 border border-gray-100 shadow-xs flex flex-col gap-4 shrink-0 lg:sticky lg:top-28">
       
       {/* Header & Reset */}
       <div className="flex items-center justify-between pb-3 border-b border-gray-100">

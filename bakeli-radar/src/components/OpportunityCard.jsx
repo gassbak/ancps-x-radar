@@ -39,12 +39,12 @@ export const OpportunityCard = ({ opportunity, onSelect, footerContent }) => {
     >
       <div>
         {/* Top row: Company Icon/Name & Badge */}
-        <div className="flex items-start justify-between gap-3 mb-4">
-          <div className="flex items-center gap-3">
-            <div className="w-12 h-12 rounded-xl bg-gray-50 border border-gray-100 flex items-center justify-center text-gray-500 group-hover:bg-emerald-50 group-hover:text-emerald-600 transition-colors">
+        <div className="flex items-start justify-between gap-2 sm:gap-3 mb-4">
+          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+            <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl bg-gray-50 border border-gray-100 flex items-center justify-center text-gray-500 group-hover:bg-emerald-50 group-hover:text-emerald-600 transition-colors shrink-0">
               <Building2 className="w-6 h-6" />
             </div>
-            <div>
+            <div className="min-w-0">
               <h3 className="font-bold text-gray-900 text-base line-clamp-1 group-hover:text-emerald-700 transition-colors">
                 {title}
               </h3>
@@ -82,15 +82,15 @@ export const OpportunityCard = ({ opportunity, onSelect, footerContent }) => {
       </div>
 
       {footerContent !== undefined ? footerContent : (
-        <div className="pt-4 border-t border-gray-100 flex items-center justify-between text-xs text-gray-500 font-medium">
-          <div className="flex items-center gap-4">
-            <div className="flex items-center gap-1.5">
+        <div className="pt-4 border-t border-gray-100 flex flex-wrap items-center justify-between gap-2 text-xs text-gray-500 font-medium">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <div className="flex items-center gap-1.5 min-w-0">
               <MapPin className="w-3.5 h-3.5 text-gray-400" />
-              <span>{location}</span>
+              <span className="truncate">{location}</span>
             </div>
             <div className="flex items-center gap-1.5">
               <Calendar className="w-3.5 h-3.5 text-gray-400" />
-              <span>{date}</span>
+              <span className="truncate">{date}</span>
             </div>
           </div>
 

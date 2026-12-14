@@ -181,7 +181,7 @@ export const RadarAiModal = ({ isOpen, onClose }) => {
   };
 
   return (
-    <div className="fixed right-6 bottom-6 w-[380px] sm:w-[400px] h-[540px] rounded-3xl shadow-2xl z-50 bg-white flex flex-col border border-gray-100 overflow-hidden animate-fadeIn">
+    <div className="fixed inset-x-2 bottom-2 w-auto h-[calc(100dvh-1rem)] max-h-[540px] sm:inset-auto sm:right-6 sm:bottom-6 sm:w-[400px] sm:h-[540px] rounded-3xl shadow-2xl z-50 bg-white flex flex-col border border-gray-100 overflow-hidden animate-fadeIn">
       
       {/* Header */}
       <div className="bg-emerald-700 text-white p-4 flex items-center justify-between relative shrink-0">

@@ -51,7 +51,7 @@ export const MarketTrends = ({ marketStats, kpis = {} }) => {
           <TrendingUp className="w-4 h-4" />
           <span>Tendances & Statistiques</span>
         </div>
-        <h1 className="text-3xl font-extrabold text-gray-900 tracking-tight">
+        <h1 className="text-2xl sm:text-3xl font-extrabold text-gray-900 tracking-tight">
           Insight du Marché
         </h1>
         <p className="text-gray-500 text-base">
@@ -61,11 +61,11 @@ export const MarketTrends = ({ marketStats, kpis = {} }) => {
       </div>
 
       {/* KPI cards */}
-      <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-3 2xl:grid-cols-6 gap-4">
+      <div className="grid grid-cols-1 min-[360px]:grid-cols-2 md:grid-cols-3 xl:grid-cols-3 2xl:grid-cols-6 gap-3 sm:gap-4">
         {kpiCards.map((kpi, idx) => (
-          <div key={idx} className="bg-white rounded-2xl p-4 border border-gray-100 shadow-xs flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
-              <kpi.icon className="w-5 h-5" />
+          <div key={idx} className="bg-white rounded-2xl p-3 sm:p-4 border border-gray-100 shadow-xs flex items-center gap-2 sm:gap-3 min-w-0">
+            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+              <kpi.icon className="w-4 h-4 sm:w-5 sm:h-5" />
             </div>
             <div className="flex flex-col min-w-0">
               <span className={`${kpi.small ? 'text-base' : 'text-xl'} font-extrabold text-gray-900 truncate`}>{kpi.value}{kpi.suffix}</span>
@@ -85,7 +85,7 @@ export const MarketTrends = ({ marketStats, kpis = {} }) => {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
         
         {/* Bar Chart: Répartition par Type */}
-        <div className="bg-white rounded-2xl p-6 border border-gray-100 shadow-xs flex flex-col gap-6">
+        <div className="bg-white rounded-2xl p-4 sm:p-6 border border-gray-100 shadow-xs flex flex-col gap-5 sm:gap-6 min-w-0">
           <div className="flex items-center justify-between">
             <h3 className="text-lg font-bold text-gray-900 flex items-center gap-2">
               <span className="w-3 h-3 rounded-full bg-emerald-600 inline-block"></span>
@@ -135,7 +135,7 @@ export const MarketTrends = ({ marketStats, kpis = {} }) => {
         </div>
 
         {/* Doughnut Chart: Top Régions */}
-        <div className="bg-white rounded-2xl p-6 border border-gray-100 shadow-xs flex flex-col gap-6">
+        <div className="bg-white rounded-2xl p-4 sm:p-6 border border-gray-100 shadow-xs flex flex-col gap-5 sm:gap-6 min-w-0">
           <div className="flex items-center justify-between">
             <h3 className="text-lg font-bold text-gray-900 flex items-center gap-2">
               <MapPin className="w-5 h-5 text-emerald-600" />
@@ -192,7 +192,7 @@ export const MarketTrends = ({ marketStats, kpis = {} }) => {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
 
         {/* Top compétences */}
-        <div className="bg-white rounded-2xl p-6 border border-gray-100 shadow-xs flex flex-col gap-4">
+        <div className="bg-white rounded-2xl p-4 sm:p-6 border border-gray-100 shadow-xs flex flex-col gap-4 min-w-0">
           <h3 className="text-lg font-bold text-gray-900 flex items-center gap-2">
             <span className="w-3 h-3 rounded-full bg-emerald-600 inline-block"></span>
             Compétences les plus demandées
@@ -222,7 +222,7 @@ export const MarketTrends = ({ marketStats, kpis = {} }) => {
 
         {/* Contrats + Top entreprises */}
         <div className="flex flex-col gap-8">
-          <div className="bg-white rounded-2xl p-6 border border-gray-100 shadow-xs flex flex-col gap-4">
+          <div className="bg-white rounded-2xl p-4 sm:p-6 border border-gray-100 shadow-xs flex flex-col gap-4 min-w-0">
             <h3 className="text-lg font-bold text-gray-900 flex items-center gap-2">
               <span className="w-3 h-3 rounded-full bg-teal-500 inline-block"></span>
               Types de contrat
@@ -247,7 +247,7 @@ export const MarketTrends = ({ marketStats, kpis = {} }) => {
             )}
           </div>
 
-          <div className="bg-white rounded-2xl p-6 border border-gray-100 shadow-xs flex flex-col gap-3">
+          <div className="bg-white rounded-2xl p-4 sm:p-6 border border-gray-100 shadow-xs flex flex-col gap-3 min-w-0">
             <h3 className="text-lg font-bold text-gray-900 flex items-center gap-2">
               <MapPin className="w-5 h-5 text-emerald-600" />
               Top recruteurs
